@@ -66,7 +66,7 @@
     function setStatus(t, c) { var el = document.getElementById('result'); if (el) { el.innerText = t; el.className = 'status ' + (c || 'info'); } }
     function normalize(raw) { return String(raw).replace(/\D/g, '').slice(-5).padStart(5, '0'); }
 
-    var APPS_SCRIPT_URL = "https://script.googleusercontent.com/macros/s/AKfycbw2bpGWa2p1lqNgAb-hTXynj-9GJjflDo0cTfYvdAPw1ATXVjOn3_Lb6oBXxjhR8agFsw/exec";
+    var APPS_SCRIPT_URL = "script.googleusercontent.com/macros/echo?user_content_key=AUkAhnSiCEwnlyTsNQ2NiwIf56JV3-UfYfH_BOR0X8Oi7KyJ4vEKpuwP_GdmQztUgaH1NJys3LyUrSlcfuIi-X_pzuVr8jxFYzPhj3sp-xM_GwZrvcHkSYQ2W79B9HYmiHdMhUEeG_H0kEKYvGQn7-Ccxv7L_J4H0Tw0sXw1B5fJfNZFyXMiVEcJ4GfbfGTYfgCE21-XXVZNYVh-5KKb7sTo8RaTSbnoGkLcnmK3XleNtbv7k5xlonqFZIj-dIAasNRz41QlTY33Dkv5_r0WnijbGv0DtFJ3qRhmBWNVHXnS6SROxkkNq71mP43E1qi-yGuNY9-z45QM&lib=M9jAlRFCl_LRw7qky__j-Dk_9T5CDBVFc";
 
     var scanner = null, scanning = false, lastRaw = '', lastRawMs = 0, rowIndexSaved = -1;
 
