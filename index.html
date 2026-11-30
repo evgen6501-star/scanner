@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Сканер инвентаря</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; text-align: center; background-color: #f0f0f0; }
+        #reader { width: 100%; max-width: 500px; margin: 0 auto; border: 2px solid #333; border-radius: 10px; }
+        .status { margin-top: 20px; padding: 15px; border-radius: 5px; font-weight: bold; }
+        .status.success { background-color: #d4edda; color: #155724; }
+        .status.error { background-color: #f8d7da; color: #721c24; }
+        .status.info { background-color: #cce5ff; color: #004085; }
+        #start-btn { padding: 15px 30px; font-size: 20px; margin-top: 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h2>📷 Сканер инвентарных номеров</h2>
+    
+    <div id="reader"></div>
+    <button id="start-btn" onclick="startScan()">Включить камеру</button>
+    <div id="result" class="status info">Нажмите кнопку, чтобы начать сканирование.</div>
+
+    <script>
+        // !!! ВАЖНО: Вставьте сюда URL вашего веб-приложения Google Apps Script
+        const APPS_SCRIPT_URL = https://script.google.com/macros/s/AKfycbw2bpGWa2p1lqNgAb-hTXynj-9GJjflDo0cTfYvdAPw1ATXVjOn3_Lb6oBXxjhR8agFsw/exec;
+
+        let html5QrCode;
+        let isScanning = false;
+
+        function startScan() {
+            if (isScanning) return;
+            
+            document.getElementById('start-btn').style.display = 'none';
+            document.getElementById('result').className = 'status info';
+            document.getElementById('result').innerText = 'Запуск камеры...';
+
+            html5QrCode = new Html5Qrcode("reader");
+            
+            const config = { 
+                fps: 10, 
+                qrbox: { width: 250, height: 150 },
+                formatsToSupport: [ Html5QrcodeSupportedFormats.CODE_128 ]
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                config, 
+                onScanSuccess
+            ).then(() => {
+                isScanning = true;
+                document.getElementById('result').innerText = 'Наведите камеру на штрих-код...';
+            }).catch((err) => {
+                document.getElementById('result').className = 'status error';
+                document.getElementById('result').innerText = 'Ошибка камеры: ' + err;
+                document.getElementById('start-btn').style.display = 'block';
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // 1. Останавливаем сканирование
+            stopScan();
+
+            // 2. Показываем отсканированный код
+            document.getElementById('result').className = 'status info';
+            document.getElementById('result').innerText = `Код найден: ${decodedText}. Отправка...`;
+
+            // 3. Отправляем данные в Google Apps Script
+            fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors', // Важно для обхода CORS
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    barcode: decodedText,
+                    // Здесь можно добавить другие данные, если нужно
+                    // Например: category: "ТЕХНИКА", office: "ЛП" и т.д.
+                })
+            }).then(() => {
+                document.getElementById('result').className = 'status success';
+                document.getElementById('result').innerText = `Успешно сохранено: ${decodedText}`;
+                document.getElementById('start-btn').style.display = 'block';
+            }).catch((error) => {
+                document.getElementById('result').className = 'status error';
+                document.getElementById('result').innerText = `Ошибка отправки: ${error}`;
+                document.getElementById('start-btn').style.display = 'block';
+            });
+        }
+
+        function stopScan() {
+            if (html5QrCode && isScanning) {
+                html5QrCode.stop().then(() => {
+                    isScanning = false;
+                }).catch((err) => {
+                    console.error("Ошибка остановки", err);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
