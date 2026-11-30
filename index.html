@@ -1,102 +1,155 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Сканер инвентаря</title>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 20px; text-align: center; background-color: #f0f0f0; }
-        #reader { width: 100%; max-width: 500px; margin: 0 auto; border: 2px solid #333; border-radius: 10px; }
-        .status { margin-top: 20px; padding: 15px; border-radius: 5px; font-weight: bold; }
-        .status.success { background-color: #d4edda; color: #155724; }
-        .status.error { background-color: #f8d7da; color: #721c24; }
-        .status.info { background-color: #cce5ff; color: #004085; }
-        #start-btn { padding: 15px 30px; font-size: 20px; margin-top: 20px; cursor: pointer; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сканер инвентаря</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 12px; background: #f0f0f0; margin: 0; }
+    h2 { margin: 4px 0 10px; font-size: 22px; }
+    .card { background: white; border-radius: 10px; padding: 12px; margin: 10px 0; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .row { display: flex; gap: 6px; margin: 6px 0; }
+    .row input, .row select { flex: 1; font-size: 22px; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+    .grow { flex: 1; }
+    button { font-size: 20px; font-weight: bold; border: none; border-radius: 6px; padding: 12px 16px; cursor: pointer; color: white; }
+    .btn-green { background: #4CAF50; } .btn-green:active { background: #3d8b40; }
+    .btn-blue  { background: #2196F3; } .btn-blue:active  { background: #1976D2; }
+    .btn-grey  { background: #999; }
+    #reader { width: 100%; max-width: 520px; margin: 0 auto; border: 2px solid #333; border-radius: 10px; }
+    .status { margin: 10px 0; padding: 12px; border-radius: 6px; font-weight: bold; font-size: 16px; }
+    .ok { background: #d4edda; color: #155724; }
+    .err { background: #f8d7da; color: #721c24; }
+    .info { background: #cce5ff; color: #004085; }
+    .found { background: #e6f4ea; }
+    .found b { font-size: 20px; }
+    #barcode-display { font-size: 32px; font-weight: bold; letter-spacing: 3px; margin: 6px 0; text-align: center; }
+  </style>
 </head>
 <body>
+  <h2>📷 Сканер инвентарных номеров</h2>
 
-    <h2>📷 Сканер инвентарных номеров</h2>
-    
+  <div class="card">
     <div id="reader"></div>
-    <button id="start-btn" onclick="startScan()">Включить камеру</button>
-    <div id="result" class="status info">Нажмите кнопку, чтобы начать сканирование.</div>
+    <button id="start-btn" class="btn-green" onclick="startScan()" style="width:100%; margin-top:10px;">Включить камеру</button>
+    <div id="barcode-display"></div>
+  </div>
 
-    <script>
-        // !!! ВАЖНО: Вставьте сюда URL вашего веб-приложения Google Apps Script
-        const APPS_SCRIPT_URL = https://script.google.com/macros/s/AKfycbw2bpGWa2p1lqNgAb-hTXynj-9GJjflDo0cTfYvdAPw1ATXVjOn3_Lb6oBXxjhR8agFsw/exec;
+  <div class="card">
+    <div class="row">
+      <input type="text" id="manualCode" placeholder="Номер из 5 цифр…" autocomplete="off">
+      <button class="btn-blue" onclick="manualSearch()" style="white-space:nowrap;">Поиск</button>
+    </div>
+    <button class="btn-grey" onclick="photoScan()" style="width:100%;">📷 Фото (системная камера)</button>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none">
+  </div>
 
-        let html5QrCode;
-        let isScanning = false;
+  <div id="result" class="status info">Сканируйте этикетку (*01153* — со звёздочками) или введите номер и «Поиск».</div>
 
-        function startScan() {
-            if (isScanning) return;
-            
-            document.getElementById('start-btn').style.display = 'none';
-            document.getElementById('result').className = 'status info';
-            document.getElementById('result').innerText = 'Запуск камеры...';
+  <div id="record" class="card" style="display:none;">
+    <div class="row"><input id="fCategory" placeholder="Категория"><input id="fOffice" placeholder="Филиал"></div>
+    <div class="row"><input id="fDescription" placeholder="Описание" class="grow"></div>
+    <div class="row"><input id="fRoom" placeholder="Помещение"><input id="fUser" placeholder="Ответственный"></div>
+    <div class="row"><input id="fComment" placeholder="Комментарий"></div>
+    <input type="hidden" id="fRowIndex" value="-1">
+    <button class="btn-green" onclick="saveRecord()" style="width:100%; margin-top:8px;">Сохранить в таблицу</button>
+  </div>
 
-            html5QrCode = new Html5Qrcode("reader");
-            
-            const config = { 
-                fps: 10, 
-                qrbox: { width: 250, height: 150 },
-                formatsToSupport: [ Html5QrcodeSupportedFormats.CODE_128 ]
-            };
+  <script>
+    var APPS_SCRIPT_URL = "ВАШ_URL_ВЕБ_ПРИЛОЖЕНИЯ/exec";   // ← вставить свой (шаг 3), без кавычек внутри
 
-            html5QrCode.start(
-                { facingMode: "environment" }, 
-                config, 
-                onScanSuccess
-            ).then(() => {
-                isScanning = true;
-                document.getElementById('result').innerText = 'Наведите камеру на штрих-код...';
-            }).catch((err) => {
-                document.getElementById('result').className = 'status error';
-                document.getElementById('result').innerText = 'Ошибка камеры: ' + err;
-                document.getElementById('start-btn').style.display = 'block';
-            });
-        }
+    var scanner = null, scanning = false;
+    var lastRaw = '', lastRawMs = 0, rowIndexSaved = -1;
 
-        function onScanSuccess(decodedText, decodedResult) {
-            // 1. Останавливаем сканирование
-            stopScan();
+    function normalize(raw) { return String(raw).replace(/\D/g, '').slice(-5).padStart(5, '0'); }
 
-            // 2. Показываем отсканированный код
-            document.getElementById('result').className = 'status info';
-            document.getElementById('result').innerText = `Код найден: ${decodedText}. Отправка...`;
+    function setStatus(t, c) { var el = document.getElementById('result'); el.innerText = t; el.className = 'status ' + (c || 'info'); }
 
-            // 3. Отправляем данные в Google Apps Script
-            fetch(APPS_SCRIPT_URL, {
-                method: 'POST',
-                mode: 'no-cors', // Важно для обхода CORS
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    barcode: decodedText,
-                    // Здесь можно добавить другие данные, если нужно
-                    // Например: category: "ТЕХНИКА", office: "ЛП" и т.д.
-                })
-            }).then(() => {
-                document.getElementById('result').className = 'status success';
-                document.getElementById('result').innerText = `Успешно сохранено: ${decodedText}`;
-                document.getElementById('start-btn').style.display = 'block';
-            }).catch((error) => {
-                document.getElementById('result').className = 'status error';
-                document.getElementById('result').innerText = `Ошибка отправки: ${error}`;
-                document.getElementById('start-btn').style.display = 'block';
-            });
-        }
+    window.scannerLookup = function(data) {   // вызывается из JSONP-ответа doGet
+      rowIndexSaved = data.found ? data.rowIndex : -1;
+      document.getElementById('fRowIndex').value = rowIndexSaved;
+      if (data.found) {
+        setStatus('Найдено в таблице.', 'found');
+        document.getElementById('fCategory').value    = data.category || '';
+        document.getElementById('fDescription').value = data.description || '';
+        document.getElementById('fOffice').value      = data.office || '';
+        document.getElementById('fRoom').value        = data.room || '';
+        document.getElementById('fUser').value        = data.user || 'Замараев Е.В.';
+        document.getElementById('fComment').value     = data.comment || '';
+      } else {
+        setStatus('Новый предмет — заполнится при сохранении.', 'info');
+        document.getElementById('fCategory').value = ''; document.getElementById('fDescription').value = '';
+        document.getElementById('fOffice').value = '';   document.getElementById('fRoom').value = '';
+        document.getElementById('fUser').value = 'Замараев Е.В.'; document.getElementById('fComment').value = '';
+      }
+      document.getElementById('record').style.display = 'block';
+    };
 
-        function stopScan() {
-            if (html5QrCode && isScanning) {
-                html5QrCode.stop().then(() => {
-                    isScanning = false;
-                }).catch((err) => {
-                    console.error("Ошибка остановки", err);
-                });
-            }
-        }
-    </script>
+    function lookup(code) {
+      var s = document.createElement('script');
+      s.src = APPS_SCRIPT_URL + '?code=' + encodeURIComponent(code) + '&callback=scannerLookup';
+      s.onerror = function() { setStatus('Сервер таблицы не ответил (проверьте URL веб-приложения и новую версию развёртывания).', 'err'); };
+      document.body.appendChild(s); s.remove();
+    }
+
+    function onCode(raw) {
+      var code = normalize(raw);
+      if (code === lastRaw && Date.now() - lastRawMs < 1500) { lastRawMs = Date.now(); return; }
+      lastRaw = code; lastRawMs = Date.now();
+      document.getElementById('barcode-display').innerText = code;
+      setStatus('Считано: ' + code + '. Ищу в таблице…', 'info');
+      lookup(code);   // живой поиск после каждого нового кода, сканер не останавливаем
+    }
+
+    function startScan() {
+      if (scanning) return;
+      document.getElementById('start-btn').style.display = 'none';
+      setStatus('Запускаю камеру…', 'info');
+      scanner = new Html5Qrcode('reader');
+      scanner.start(
+        { facingMode: 'environment' },
+        { fps: 8, qrbox: { width: 320, height: 200 }, formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E ] },
+        onCode
+      ).then(function(){ scanning = true; setStatus('Камера включена. Наведите на этикетку, держите 1–2 сек.', 'info'); })
+       .catch(function(err){ setStatus('Камера: ' + (err && err.name || err) + '. Значок слева от адреса (⚙️) → Камера → Разрешить, обновить.', 'err');
+         document.getElementById('start-btn').style.display = 'block'; });
+    }
+
+    function manualSearch() {
+      var v = document.getElementById('manualCode').value.trim();
+      var code = normalize(v);
+      if (code.length !== 5) { setStatus('Введите 5-значный номер.', 'err'); return; }
+      document.getElementById('barcode-display').innerText = code;
+      setStatus('Ищу: ' + code + '…', 'info'); lookup(code);
+    }
+
+    function photoScan() { document.getElementById('photoInput').click(); }
+    document.getElementById('photoInput').addEventListener('change', function(e) {
+      if (!this.files || !this.files[0]) return;
+      var file = this.files[0]; this.value = '';
+      setStatus('Разбираю кадр…', 'info');
+      if (!scanner) scanner = new Html5Qrcode('reader');
+      scanner.scanFile(file).then(function(res){ onCode(res); }).catch(function(){ setStatus('Кадр не распознан — ближе, треть кадра, без бликов.', 'err'); });
+    });
+
+    function saveRecord() {
+      var code = document.getElementById('barcode-display').innerText.trim() || normalize(document.getElementById('manualCode').value);
+      if (code.length !== 5) { setStatus('Сначала отсканируйте или введите номер.', 'err'); return; }
+      var payload = {
+        barcode: code, rowIndex: rowIndexSaved,
+        category: document.getElementById('fCategory').value, description: document.getElementById('fDescription').value,
+        office: document.getElementById('fOffice').value, room: document.getElementById('fRoom').value,
+        user: document.getElementById('fUser').value, comment: document.getElementById('fComment').value,
+        oldOffice: document.getElementById('fOffice').placeholder, oldRoom: '', oldUser: '', oldDate: ''
+      };
+      setStatus('Отправляю в таблицу…', 'info');
+      fetch(APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(payload) })
+        .then(function(){ setStatus('Отправлено в таблицу: ' + code + ' (строка обновлена/добавлена — проверьте лист глазами один раз, ответ CORS не читается).', 'ok'); })
+        .catch(function(){ setStatus('Запрос не ушёл: проверьте, что страница открыта по https, а URL — …/exec.', 'err'); });
+    }
+  </script>
 </body>
 </html>
